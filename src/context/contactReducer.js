@@ -13,6 +13,9 @@ export const initialState = {
 }
 
 export const contactReducer = (state, action) => {
+    const id = action.payload?.id;
+    const ids = action.payload?.ids;
+
     switch (action.type) {
         case "SET_PAGE":
             return {...state, page: action.payload};
@@ -23,15 +26,15 @@ export const contactReducer = (state, action) => {
         case "ADD_CONTACT":
             return {...state, contacts: [...state.contacts, action.payload]};
         case "DELETE_CONTACT": {
-            const deleteId = action.payload;
             return {
                 ...state,
-                contacts: state.contacts.filter((contact) => contact.id !== deleteId),
-                selectContactId: state.selectContactId === deleteId ? null : state.selectContactId,
+                contacts: state.contacts.filter((contact) => contact.id !== id),
+                selectContactId: state.selectContactId === id ? null : state.selectContactId,
+                deleteModal: false,
+                notification: action.payload.notification,
             }
         }
         case "SELECT_CONTACTS": {
-            const id = action.payload;
             const selectedContacts = state.selectedContactIds.includes(id);
             return {
                 ...state,
@@ -40,14 +43,15 @@ export const contactReducer = (state, action) => {
             }
         }
         case "DELETE_SELECTED_CONTACTS": {
-            const id = action.payload;
             return {
                 ...state,
-                contacts: state.contacts.filter((contact) => !id.includes(contact.id)),
+                contacts: state.contacts.filter((contact) => !ids.includes(contact.id)),
                 selectedContactIds: [],
                 selectMode: false,
-                BulkDeleteModal: false,
-            }}
+                bulkDeleteModal: false,
+                notification: action.payload.notification,
+            }
+        }
         case "EDIT_CONTACT":
             return {...state, editContact: action.payload, page: "addPage"};
         case "SET_SEARCH_CONTACTS":
@@ -58,7 +62,7 @@ export const contactReducer = (state, action) => {
             const updated = state.contacts.map((contact) =>
                 contact.id === action.payload.id ? action.payload : contact
             );
-        return {...state, contacts: updated, editContact: null};
+            return {...state, contacts: updated, editContact: null};
         }
         case "SET_CONTACTS":
             return {...state, contacts: action.payload};

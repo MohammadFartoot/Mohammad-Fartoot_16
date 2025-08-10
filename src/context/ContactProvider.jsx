@@ -1,42 +1,42 @@
 import {createContext, useContext, useEffect, useReducer, useMemo} from "react";
 import {initialState, contactReducer} from "./contactReducer.js";
-import api from "../api.js"
+import {
+    getContactsReq,
+    addContactReq,
+    deleteContactReq,
+    updateContactReq,
+    deleteSelectedContactsReq
+} from "../services/contactService.js"
 
 export const ContactContext = createContext();
-
 export const useContacts = () => {
     const context = useContext(ContactContext);
     if (!context) throw new Error("useContacts must be used within ContactProvider");
     return context;
 };
 
-
 function ContactProvider({children}) {
-
     const [state, dispatch] = useReducer(contactReducer, initialState);
 
     const setPage = (pageName) => {
         dispatch({type: "SET_PAGE", payload: pageName});
     }
-
     const showNotification = (text, type = "success") => {
         dispatch({type: "SET_NOTIFICATION", payload: {text, type}});
         setTimeout(() => {
             dispatch({type: "SET_NOTIFICATION", payload: ""});
         }, 3000);
     }
-
     const clearNotification = () => {
         setTimeout(() => {
             dispatch({type: "CLEAR_NOTIFICATION", payload: ""})
         }, 3000);
     }
-
     const addContact = async (newContact) => {
         try {
-            const response = await api.post("/contacts", newContact);
-            dispatch({type: "ADD_CONTACT", payload: response.data})
-            return {success: true, contact: response.data};
+            const add = await addContactReq(newContact);
+            dispatch({type: "ADD_CONTACT", payload: add})
+            return {success: true, contact: add};
         } catch (error) {
             dispatch({
                 type: "SET_NOTIFICATION",
@@ -46,15 +46,17 @@ function ContactProvider({children}) {
             return {error: error.message}
         }
     }
-
     const deleteContact = async () => {
         const id = state.selectContactId;
         if (!id) return;
         try {
-            await api.delete(`/contacts/${id}`);
-            dispatch({type: "DELETE_CONTACT", payload: id});
-            dispatch({type: "CLOSE_DELETE_MODAL"});
-            dispatch({type: "SET_NOTIFICATION", payload: {text: "مخاطب با موفقیت حذف شد", type: "success"}})
+            await deleteContactReq(id);
+            dispatch({
+                type: "DELETE_CONTACT",
+                payload: {
+                    id, notification: {text: "مخاطب با موفقیت حذف شد", type: "success"}
+                }
+            })
             clearNotification();
         } catch (error) {
             console.log("Failed to delete contact:", error.message)
@@ -63,31 +65,27 @@ function ContactProvider({children}) {
             return {error: error.message}
         }
     }
-
     const openDeleteModal = (id) => {
         dispatch({type: "OPEN_DELETE_MODAL", payload: id})
     }
-
     const closeDeleteModal = () => {
         dispatch({type: "CLOSE_DELETE_MODAL"})
     }
-
     const editHandler = async (contact) => {
         dispatch({type: "EDIT_CONTACT", payload: contact});
     }
-
     const selectContacts = (id) => {
-        dispatch({type: "SELECT_CONTACTS", payload: id})
+        dispatch({type: "SELECT_CONTACTS", payload: {id}})
     }
-
     const deleteSelectedContacts = async () => {
         const ids = state.selectedContactIds;
         if (ids.length === 0) return;
         try {
-            await Promise.all(ids.map((id) => api.delete(`/contacts/${id}`)));
-            dispatch({type: "DELETE_SELECTED_CONTACTS", payload: ids})
-            dispatch({type: "CLOSE_BULK_DELETE_MODAL"})
-            dispatch({type: "SET_NOTIFICATION", payload: {text: "مخاطبین با موفقیت حذف شدند", type: "success"}})
+            await deleteSelectedContactsReq(ids);
+            dispatch({
+                type: "DELETE_SELECTED_CONTACTS",
+                payload: {ids, notification: {text: "مخاطبین با موفقیت حذف شدند", type: "success"}}
+            })
             clearNotification();
         } catch (error) {
             console.log("Failed to delete contacts:", error.message);
@@ -99,42 +97,36 @@ function ContactProvider({children}) {
             return {error: error.message}
         }
     }
-
     const openBulkDeleteModal = () => {
         dispatch({type: "OPEN_BULK_DELETE_MODAL"});
     }
-
     const closeBulkDeleteModal = () => {
         dispatch({type: "CLOSE_BULK_DELETE_MODAL"});
     }
-
     const toggleSelectMode = () => {
         dispatch({type: "TOGGLE_SELECT_MODE"})
-    };
-
+    }
     const setSearchContacts = (contact) => {
         dispatch({type: "SET_SEARCH_CONTACTS", payload: contact});
     }
-
     const updateContact = async (contact) => {
         try {
-            const response = await api.patch(`/contacts/${contact.id}`, contact);
-            dispatch({type: "UPDATE_CONTACT", payload: response.data});
-            return {success: true, contact: response.data};
+            const update = await updateContactReq(contact);
+            dispatch({type: "UPDATE_CONTACT", payload: update});
+            return {success: true, contact: update};
         } catch (error) {
             console.log("Failed to update contact:", error.message);
-            dispatch({type: "SET_NOTIFICATION",
-            payload: {text: "نقص فنی در ویرایش مخاطب", type: "error"}
+            dispatch({
+                type: "SET_NOTIFICATION",
+                payload: {text: "نقص فنی در ویرایش مخاطب", type: "error"}
             });
             clearNotification();
-            return{ error: error.message }
+            return {error: error.message}
         }
     }
-
     const closeEditContact = () => {
         dispatch({type: "CLOSE_EDIT_CONTACT"})
     }
-
     const filteredContacts = useMemo(() => {
         const search = state.searchContacts.toLowerCase();
         if (!search) return state.contacts;
@@ -152,17 +144,15 @@ function ContactProvider({children}) {
             )
         }
     }
-
     useEffect(() => {
         document.body.className = state.theme === "dark" ? "darkMode" : "";
     }, [state.theme]);
 
-
     useEffect(() => {
         const loadContacts = async () => {
             try {
-                const response = await api.get("/contacts");
-                dispatch({type: "SET_CONTACTS", payload: response.data});
+                const get = await getContactsReq();
+                dispatch({type: "SET_CONTACTS", payload: get});
             } catch (error) {
                 console.error("Failed to load contacts:", error.message);
                 dispatch({
